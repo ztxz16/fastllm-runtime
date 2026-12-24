@@ -1,6 +1,6 @@
 # FastLLM Runtime 0.1.0
 
-四个推理引擎共用的 C++17 / CUDA 组件。引擎保持独立源码、二进制和版本。公共主机代码编成静态库，CUDA 模板由使用它的引擎编译。没有新增常驻进程、Python 运行时或在线拉取步骤。
+四个推理引擎共用的 C++17 / CUDA 组件。引擎保持独立源码、二进制和版本。公共主机代码编成静态库，CUDA 模板由使用它的引擎编译。Runtime 可独立离线构建，无需常驻进程或 Python。
 
 | 共用组件 | 当前边界 |
 |---|---|
@@ -25,7 +25,7 @@ ctest --test-dir out/runtime --output-on-failure
 cmake --install out/runtime --prefix "$PWD/out/sdk"
 ```
 
-引擎构建时可显式指定 `-DFASTLLM_RUNTIME_DIR=/path/to/fastllm-runtime`。未指定时依次查找引擎内的 `third_party/fastllm-runtime`、相邻源码目录、已安装的同版本 CMake 包（可设 `CMAKE_PREFIX_PATH`）。各引擎原有依赖见其 README。
+引擎构建时可显式指定 `-DFASTLLM_RUNTIME_DIR=/path/to/fastllm-runtime`。未指定时依次查找引擎内的 `third_party/fastllm-runtime`、相邻源码目录、已安装的同版本 CMake 包（可设 `CMAKE_PREFIX_PATH`）。若这些位置均不可用，引擎可以通过 Git 获取其 CMake 脚本中锁定的 Runtime 提交。首次获取需要仓库读取权限。传入 `-DFASTLLM_RUNTIME_FETCH=OFF` 可禁止回退到联网获取。引擎的其他开发依赖见各自 README。
 
 日常只编当前引擎和当前 SM。为多个 SM 生成镜像时，可用下面的批处理。目标从各引擎的 acceptance.json 校验。DSV41 会在主架构之外合并生成多个附加镜像。其他引擎按 SM 复用各自构建目录。可通过 `-DINIT=依赖路径.cmake` 传入 CMake 初始缓存。
 
