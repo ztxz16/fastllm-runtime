@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FastLLM · 快速验收</title>
+<style>
+:root{font:14px/1.6 system-ui,"Microsoft Yahei",sans-serif;color:#173148;background:#f2f6fa;font-variant-numeric:tabular-nums}
+body{max-width:1310px;margin:36px auto;padding:0 22px 42px}
+h1,h2,h3{font-weight:650;letter-spacing:-.025em;line-height:1.25}
+h1{font-size:30px;margin:7px 0}h2{margin:0 0 8px;font-size:20px}h3{font-size:16px}
+header,.tools,.cards{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+p{color:#50677a;margin:7px 0}small{letter-spacing:.13em;color:#306589;font-weight:650}
+section,.card{background:white;border:1px solid #e0e8ef;border-radius:13px;padding:22px;margin-top:18px}
+.card{flex:1;min-width:125px;padding:13px 19px;color:#516878}.card b{font-size:26px;display:block;color:#183e5a}
+.grid{overflow-x:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}
+th,td{padding:9px 12px;border-bottom:1px solid #edf1f5}th{font-weight:600;color:#42617b}tr:last-child td{border:0}
+button,select,input{border:1px solid #d8e3ec;border-radius:7px;background:white;padding:7px 10px;cursor:pointer;color:inherit;font:inherit}
+button:disabled{border-color:transparent;color:#8aa1b4;cursor:default}button.active{outline:2px solid #14598a;outline-offset:2px}
+#table th,#table td{padding:7px 4px}#table button{min-width:75px;width:100%;font-weight:600}
+.image,.simulate{background:#e4edff;color:#1853a4}.quick,.test{background:#eeecff;color:#4b41a4}.release,.smoke,.paths{background:#d7f6eb;color:#006647}
+.fail{background:#ffe2df;color:#9b2f20}.pass{color:#06624c}.warn{color:#a45519}
+.badge{padding:2px 9px;border-radius:5px;font-weight:bold;display:inline-block}.S{background:#ddf5ea;color:#025c48}.A{background:#e3efff;color:#195598}.B{background:#fff0d6;color:#8e4e09}.C,.F{background:#ffe5de;color:#913224}
+.filters{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.filters input{width:182px}
+ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));padding:0;list-style:none;gap:8px 18px}
+li{border-top:1px solid #e7edf1;padding:8px 0;overflow-wrap:anywhere}li b{display:block;color:#284e65}
+code{font-size:12px;overflow-wrap:anywhere}summary{cursor:pointer;font-weight:600;padding:6px 0}
+.hint{padding:10px 16px;border-left:3px solid #6794b2;background:#f2f7fc;color:#39556b}
+#ops td:nth-child(7),#ops td:nth-child(8){text-align:right}#ops tr:hover{background:#f6f9fc}
+@media(max-width:660px){body{padding:0 9px;margin-top:18px}section{padding:15px}.card{margin-top:7px;padding:10px}.cards{gap:7px}}
+</style>
+<header><div><small>FASTLLM　/　ENGINE VALIDATION</small><h1>引擎快速验收</h1></div><select id="platform" aria-label="系统"></select></header>
+<div id="cards" class="cards"></div>
+<section><h2>架构覆盖</h2>
+<p>选择架构查看模型、精度规划、功能范围和原始检查。各格显示最近一条记录。快检只运行独立探针。路径检查读取短请求的执行计数。</p>
+<div class="grid"><table id="table"></table></div>
+<p>— 未声明　声明 待测　镜像 已检查编译产物　规划 无卡模拟启动参数　仅 CLI 辅助镜像，验证 Hub 拒绝　路径 真卡计数　快检 选定探针　算子 指定测试集　生成 短请求　回归 扩展测试</p>
+</section>
+<section id="gates" hidden></section>
+<section id="actual"></section>
+<section><div class="tools"><h2>算子与融合路径</h2><b id="count"></b></div>
+<p>S 架构专用融合　A 通用 CUDA 融合　B 独立 CUDA 步骤　C 主机或串行回退　F 检查失败</p>
+<div class="filters" id="filters"></div>
+<div class="grid"><table id="ops"></table></div>
+<p>阶段指探针覆盖的形状。均值按启动次数加权，包含同一规则匹配的模板变体。悬停查看实际符号。不同输入形状的均值不可直接比较。</p>
+<p id="caption"></p>
+</section>
+<section id="detail"></section>
+<script id="data" type="application/json">@DATA@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id),{specs,runs}=JSON.parse(el('data').textContent);
+const table=el('table'),detail=el('detail'),platform=el('platform');
+const labels={image:'镜像',simulate:'规划',quick:'快检',paths:'路径',test:'算子',smoke:'生成',release:'回归'};
+const sm=[...new Set([...Object.values(specs).flatMap(s=>Object.keys(s.targets)), '100'])].sort((a,b)=>+a-b);
+const phases={prefill:'Prefill',decode:'Decode',verify:'多行验证',cache:'缓存',multi:'混合行数'};
+function add(parent,tag,text,cls=''){const node=document.createElement(tag);node.className=cls;node.textContent=text??'';parent.append(node);return node}
+function item(list,name,text,cls){let li=add(list,'li','');add(li,'b',name);add(li,'span',text,cls)}
+function row(t,cells,tag='td'){const r=add(t,'tr');for(const c of cells)add(r,tag,c);return r}
+function grid(parent,cols){const t=add(add(parent,'div','','grid'),'table');row(t,cols,'th');return t}
+const systems=new Set([...runs.map(r=>r.platform),'Linux','Windows']);
+for(const os of systems)add(platform,'option',os);
+function show(spec,id,records,button){
+  for(const b of table.querySelectorAll('button.active'))b.classList.remove('active');
+  button.classList.add('active');detail.replaceChildren();
+  add(detail,'h2',spec.engine+' · SM'+id);add(detail,'p',spec.models.join(' / '));
+  add(detail,'p',spec.profiles[spec.targets[id]]);
+  let list=add(detail,'ul');
+  const names={host:'主存路径',hybrid:'混合推理',kv:'KV 缓存',draft:'推测解码',parallel:'并行',loading:'加载'};
+  for(const [name,value] of Object.entries(spec.features))item(list,names[name],value);
+  item(list,'Windows',spec.windows);item(list,'目标内核',Object.keys({...spec.kernels,...spec.specialized?.[spec.targets[id]]}).join(' · '));
+  add(detail,'p','以上为设计范围。可用性受目标架构与权重格式限制。');
+  if(!records.length){add(detail,'h3','此平台和架构没有有效报告');return}
+  for(const run of records){
+    add(detail,'h3',[run.case_id,run.model||'未指定模型',labels[run.level],run.result,run.started].filter(Boolean).join(' · '));
+    const m=run.metrics||{};
+    if(m.decode_tps)add(detail,'p','加载 '+(m.load_ms??m.load_s*1000).toFixed(1)+' ms　首 token '+(m.ttft_ms??m.ttft_s*1000).toFixed(2)+' ms　解码 '+m.decode_tps.toFixed(2)+' token/s　输出 '+m.tokens+' token');
+    if(run.level==='simulate'){
+   if(run.fp8_model)add(detail,'p','另测 FP8 权重 · '+run.fp8_model);
+   const t=grid(detail,['模拟场景','结果','实际规划或预期拒绝原因']);
+   for(const [k,v] of Object.entries(run.checks))if(k.startsWith('sim.')){
+    const tr=row(t,[k.slice(4),v.status,v.detail]);
+    tr.children[1].className=v.status==='PASS'?'pass':'fail';
+   }
+  }
+  if(run.planning){
+      const t=grid(detail,['Hub 规划','计算','运行模式','KV','上下文','预估峰值 MiB']);
+      for(const [k,p] of Object.entries({[run.request_precision||'默认']:run.planning,...run.precision_plans})){
+        const a=p.plans[0];row(t,[k,a.precision,a.mode,a.kv,a.context,a.estimate_mib?.peak]);
+      }
+      add(detail,'p','规划只校验启动参数与估算值。具体计算路径需运行时证据。');
+    }
+    const fold=add(detail,'details');fold.open=run.result==='FAIL';add(fold,'summary','检查明细与文件摘要');
+    list=add(fold,'ul');
+    for(const [k,v] of Object.entries(run.checks))item(list,k,v.status+' · '+v.detail,v.status==='PASS'?'pass':'warn');
+    for(const [name,p] of Object.entries(run.probes||{}))add(fold,'p',name+' · SHA-256 '+p.sha256);
+    add(fold,'code','CUDA image SHA-256  '+(run.image_sha256||'—'));
+  }
+}
+function observations(batch){
+ const box=el('actual');box.replaceChildren();add(box,'h2','真实请求与待验证项');
+ let any=false;
+ for(const run of batch){
+  const a=run.archived,o=a?.observed||run.observed;
+  if(!o)continue;any=true;
+  add(box,'h3',[run.engine,a?.model||run.model,run.request_precision,run.speculative,a?.source||'SM'+run.sm,a?.out&&a.out+' tokens',a?.tps&&Number(a.tps).toFixed(2)+' tok/s'].filter(Boolean).join(' · '));
+  const t=grid(box,['功能','观测','结论']);
+  if(o.graph){
+   const g=o.graph;
+   row(t,['推测验证图',g.replays+' / '+g.eligible+' 次回放，'+g.unreplayed+' 次回退，'+g.recapture+' 次捕获尝试',
+    g.eligible?((g.replays/g.eligible*100).toFixed(1)+'% · 仅当前请求'):'未触发']);
+   if(g.eligible)row(t,['验证批总行数',Object.entries(g.rows).map(([n,x])=>n+' 行 '+x.replays+'/'+(x.replays+x.unreplayed)).join('，'),'每组为回放次数 / 验证次数']);
+  }else if(o.verify_graphs!=null)row(t,['验证图','推测 '+(o.rounds??'—')+' 轮，验证图 '+o.verify_graphs+' 次','仅限当前请求，未覆盖全部草稿长度']);
+  const d=o.gdn;
+  if(d){
+   row(t,['GDN · Prefill','融合 '+d.fused+'，部分融合 '+d.partial+'，拆分 '+d.split,d.eligible?'≥64 行 · '+d.eligible+' 次':'未触发长预填充']);
+   row(t,['GDN · 验证','融合 '+d.verify_fused+'，拆分 '+d.verify_split,'按执行分支计数']);
+   row(t,['GDN · Decode','融合 '+d.decode_fused+'，拆分 '+d.decode_split,'按执行分支计数']);
+  }
+  for(const [name,x] of [[run.engine==='fastq4'?'GGUF 多行 MoE':'多行 MoE',o.moe],['含 IQ3_XXS',o.iq3]])if(x&&(x.eligible||name!=='含 IQ3_XXS')){
+   row(t,[name,'分组 MMQ '+x.mmq+'，批量 '+x.batched+'，索引 '+x.indexed+'，逐专家 '+x.per_expert+'，流式 '+x.streamed,x.eligible?'记录 '+x.eligible+' 次分派':'未触发已接入分支']);
+  }
+  const p=o.projection;
+  if(p)row(t,['GGUF 投影','打包 '+p.packed_dot+'，通用 '+p.dot+'，分块 '+p.tile+'，GEMM '+p.gemm,'按投影片段计数']);
+  for(const stage of ['decode','verify']){
+   const v=o[stage];if(v)row(t,['混推 · '+stage,v.routes+' 条路由，GPU 常驻 '+v.resident_pct+'%，CPU '+v.cpu_pct+'%',v.routes>0&&v.cpu_pct>0&&v.resident_pct>0?'观察到混推':'未证明混推']);
+  }
+  if(o.replacements!=null)row(t,['专家交换',o.replacements+' 次替换',o.replacements>0?'观察到替换':'尚未观察到替换']);
+  const loan=o.loan_setup;
+  if(o.kv)row(t,['KV 槽位变更','新增 '+o.kv.borrow_bytes+' B，归还 '+o.kv.return_bytes+' B',o.kv.borrow_bytes&&o.kv.return_bytes?'观察到双向变化':'借还未全部触发']);
+  else if(loan)row(t,['KV 借还','可用槽位 '+loan.base+' 至 '+loan.max+'，'+loan.writers+' 个写入方','缺少借出及归还记录']);
+ }
+ if(!any)add(box,'p','当前数据没有可解析的请求级路径计数。');
+ add(box,'p','独立探针无法证明整模 GDN 融合一致、MoE 无逐专家回退、IQ3 全部分组，或不同精度的验证图全命中。','hint');
+}
+function probeTable(batch){
+ const all=[],probes=[],sources=new Set();
+ for(const run of batch){
+  if(run.capture)sources.add([run.capture.machine,run.capture.gpu,'SM'+run.sm,run.capture.driver,run.capture.time_utc+' UTC'].join(' · '));
+  for(const [test,p] of Object.entries(run.probes||{})){
+   probes.push(p);
+   for(const o of p.operators)all.push({...o,test,engine:run.engine,mode:p.mode,sm:'SM'+run.sm,phase:phases[o.phase]||o.phase,
+    grade:o.status==='PASS'?o.grade:o.status==='FAIL'?'F':'未测',stamp:run.started,sha:p.sha256,reference:p.reference});
+  }
+ }
+ const cards=el('cards');cards.replaceChildren();
+ const tally=(k,v)=>add(add(cards,'div',k,'card'),'b',v);
+ tally('引擎有记录',new Set(batch.map(r=>r.engine)).size+' / '+Object.keys(specs).length);
+ const simulated=batch.flatMap(r=>Object.entries(r.checks||{}).filter(([k])=>k.startsWith('sim.')));
+const targets=batch.filter(r=>r.level==='simulate');
+ if(targets.length)tally('通过的规划组合',targets.filter(r=>r.result==='PASS').length+' / '+targets.length);
+ if(simulated.length)tally('模拟规划通过',simulated.filter(([,c])=>c.status==='PASS').length+' / '+simulated.length);
+if(probes.length)tally('数值探针通过',probes.filter(p=>p.reference==='PASS').length+' / '+probes.length);
+ if(all.length)tally('启动规则命中',all.filter(o=>o.status==='PASS').length+' / '+all.length);
+ const graphs=batch.map(r=>r.observed?.graph).filter(Boolean);
+ if(graphs.length)tally('验证回放',graphs.reduce((a,g)=>a+g.replays,0)+' / '+graphs.reduce((a,g)=>a+g.eligible,0));
+ tally('失败记录',batch.filter(r=>r.result==='FAIL').length);
+ el('ops').closest('section').hidden=!all.length;
+ el('caption').textContent=[...sources].join('　');
+ const filters=el('filters');filters.replaceChildren();const selectors={};
+ for(const [key,label] of Object.entries({engine:'全部引擎',sm:'所有 SM',format:'全部格式',phase:'全部阶段',grade:'全部等级'})){
+  const s=add(filters,'select');s.setAttribute('aria-label',label);add(s,'option',label).value='';
+  for(const name of new Set(all.map(o=>o[key])))add(s,'option',name);
+  selectors[key]=s;s.onchange=draw;
+ }
+ const search=add(filters,'input');search.placeholder='搜索内核、探针或算子';search.oninput=draw;
+ function draw(){
+  const rows=all.filter(o=>Object.entries(selectors).every(([k,s])=>!s.value||o[k]===s.value)
+      &&[o.test,o.name,o.example,o.mode].join(' ').toLowerCase().includes(search.value.trim().toLowerCase()));
+  const t=el('ops');t.replaceChildren();row(t,['引擎','架构','路径 / 格式','阶段','算子','等级','次数','均值 μs','数值探针'],'th');
+  for(const o of rows){
+   const r=row(t,[o.engine,o.sm,o.mode+' / '+o.format,o.phase,o.name,'',o.calls??'—',o.mean_ns==null?'—':(o.mean_ns/1000).toFixed(3),o.test+' · '+o.reference]);
+   add(r.children[5],'span',o.grade,'badge '+o.grade);r.title=[o.example||o.pattern,o.stamp,o.sha].join('\n');
+  }
+  el('count').textContent=rows.length+' / '+all.length+' 项';
+  if(!rows.length)add(add(t,'tr'),'td','没有匹配的算子证据').colSpan=9;
+ }
+ draw();
+}
+function checklist(){
+ const box=el('gates'),items=(JSON.parse(el('data').textContent).gates||[]).filter(g=>g.match.platform===platform.value);
+ box.replaceChildren();box.hidden=!items.length;if(!items.length)return;
+ const names={PASS:'满足条件',INACTIVE:'场景未触发',MISSING:'证据不足',FAIL:'检查失败'};
+ const totals=Object.keys(names).map(k=>names[k]+' '+items.filter(g=>g.status===k).length);
+ add(box,'h2','发版前待核对的路径');
+ add(box,'p',totals.join('　')+'　·　仅对所选条件负责。未采集的计数不能视为零次回退。');
+ const t=grid(box,['检查项','引擎','架构','结果','依据']);
+ for(const g of items){
+  const r=row(t,[g.title||g.id,g.match.engine,'SM'+g.match.sm,names[g.status],g.reason]);
+  r.children[3].className=g.status==='PASS'?'pass':g.status==='FAIL'?'fail':'warn';
+  r.title=[g.id,g.match.case_id,g.started,...g.require.map(x=>x.join(' '))].join('\n');
+ }
+}
+function refresh(){
+ const batch=runs.filter(r=>r.platform===platform.value).sort((a,b)=>b.started.localeCompare(a.started));
+ table.replaceChildren();detail.replaceChildren();row(table,['引擎',...sm.map(x=>'SM '+x)],'th');
+ for(const s of Object.values(specs)){
+  const r=add(table,'tr');add(r,'th',s.engine);
+  for(const id of sm){
+   const records=batch.filter(x=>x.engine===s.engine&&+id===x.sm),run=records[0];
+   const support=s.targets[id]&&(platform.value!=='Windows'||s.windows.includes('CLI'));
+   const state=run?.result==='FAIL'?'fail':run?.level||'';
+   const cli=state==='simulate'&&run.checks?.['sim.cli_only']?.status==='PASS';
+   const b=add(add(r,'td'),'button',run?(state==='fail'?'失败':cli?'仅 CLI':labels[state]):(support?'声明':'—'),state);
+   b.disabled=!support&&!run;b.title=support?s.profiles[s.targets[id]]:s.windows;
+   b.onclick=()=>{show(s,id,records,b);detail.scrollIntoView({block:'start'})};
+   b.selectDetail=()=>show(s,id,records,b);
+  }
+ }
+ (table.querySelector('button.fail,button.paths,button.release,button.smoke,button.quick,button.test')||table.querySelector('button.simulate,button.image')||table.querySelector('button:enabled'))?.selectDetail();
+ probeTable(batch);observations(batch);checklist();
+}
+platform.onchange=refresh;refresh();
+</script></html>

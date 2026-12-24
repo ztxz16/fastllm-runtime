@@ -1,0 +1,66 @@
+{
+  "fastq4": {
+    "test_q8": {
+      "only": [75, 80, 86, 89, 90, 120],
+      "proof": "Q8_0 resident and streamed projections passed",
+      "mode": "GGUF",
+      "ops": [
+        ["Q8_0", "verify", "多行门投影", "B", "::Q8Rows<[(]bool[)]1,"],
+        ["Q8_0", "verify", "独立专家归约", "B", "::SumQ8[(]"],
+        ["Q8_0", "prefill", "分组投影", "B", "::GroupedQ8<"],
+        ["IQ1_M", "prefill", "分组门投影", "B", "grouped_moe::IQ1Gate<"],
+        ["IQ1_M → Q8_0", "prefill", "激活与中间量化", "A", "grouped_moe::ActivateAndQuantize<"],
+        ["Q2_K", "verify", "小批量门投影", "B", "SmallKGate<[(]ggml_type[)]10>"],
+        ["Q3_K", "verify", "小批量门投影", "B", "SmallKGate<[(]ggml_type[)]11>"]
+      ]
+    },
+    "test_mapped_experts": {
+      "proof": "Mapped expert replay passed",
+      "mode": "映射混推",
+      "ops": [
+        ["映射块", "cache", "路由统计与选槽", "A", "::route<.*fastq4::MappedExperts"],
+        ["映射块", "cache", "专家预取", "B", "::prefetch[(]fastq4::MappedExperts"]
+      ]
+    }
+  },
+  "fastdsv41": {
+    "grouped_test": {
+      "only": [
+        120
+      ],
+      "proof": "OK CUDA grouped vs independent CPU",
+      "mode": "分组专家",
+      "ops": [
+        ["MXFP4", "multi", "门投影、激活与打包", "S", "dsv41::<unnamed>::project<[(]bool[)]1,"],
+        ["MXFP4", "multi", "门投影、激活与路由权重", "A", "dsv41_cache::GateMmaBatch[(]"],
+        ["MXFP4", "multi", "独立下投影", "B", "dsv41_cache::DownMmaBatch[(]"]
+      ]
+    }
+  },
+  "fastnano": {
+    "test_kernels": {
+      "proof": "PASS fastnano",
+      "mode": "原生分片",
+      "ops": [
+        ["BF16", "prefill", "分块注意力", "A", "fastnano::AttentionTiles[(]"],
+        ["MXFP4", "multi", "分组上投影与激活", "A", "fastnano::GroupedUp<"],
+        ["BF16", "multi", "GDP 递归更新与门控", "A", "fastnano::RecurrentGDP<"],
+        ["BF16", "multi", "词表解包与分块打分", "A", "fastnano::TiledScores<", 80]
+      ]
+    }
+  },
+  "fastmuse": {
+    "test_gglinear": {
+      "args": [
+        "--projection-only"
+      ],
+      "mode": "GGUF",
+      "ops": [
+        ["Q4_K", "decode", "单行解量化与点积", "A", "::packedDot<[(]fastmuse::gguf::Type[)]12, [(]int[)]1>"],
+        ["Q4_K", "verify", "多行解量化与点积", "A", "::packedDot<[(]fastmuse::gguf::Type[)]12, [(]int[)]4>"],
+        ["Q8_0", "decode", "单行解量化与点积", "A", "::packedDot<[(]fastmuse::gguf::Type[)]8, [(]int[)]1>"],
+        ["Q8_0", "verify", "多行解量化与点积", "A", "::packedDot<[(]fastmuse::gguf::Type[)]8, [(]int[)]4>"]
+      ]
+    }
+  }
+}

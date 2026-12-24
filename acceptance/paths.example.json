@@ -1,0 +1,175 @@
+{
+  "gates": [
+    {
+      "id": "graph.fp8.120",
+      "title": "fp8 · 动态 MTP 回放",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 120,
+        "level": "paths",
+        "speculative": "mtp",
+        "case_id": "qwen4-35b.fp8.mtp.dynamic",
+        "request_precision": "fp8"
+      },
+      "require": [
+        ["observed.graph.eligible", "exercise", 1],
+        ["observed.graph.unreplayed", "eq", 0],
+        ["observed.graph.recapture", "eq", 0]
+      ]
+    },
+    {
+      "id": "gdn.fp8.120",
+      "title": "fp8 · 128 行 GDN 融合",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 120,
+        "level": "paths",
+        "speculative": "mtp",
+        "case_id": "qwen4-35b.fp8.mtp.dynamic",
+        "request_precision": "fp8"
+      },
+      "require": [
+        ["observed.gdn.eligible", "exercise", 1],
+        ["observed.gdn.fused", "eq", 30],
+        ["observed.gdn.partial", "eq", 0],
+        ["observed.gdn.split", "eq", 0],
+        ["observed.gdn.verify_fused", "exercise", 1],
+        ["observed.gdn.verify_split", "eq", 0]
+      ]
+    },
+    {
+      "id": "graph.nvfp4-w4a4.120",
+      "title": "nvfp4-w4a4 · 动态 MTP 回放",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 120,
+        "level": "paths",
+        "speculative": "mtp",
+        "case_id": "qwen4-35b.nvfp4-w4a4.mtp.dynamic",
+        "request_precision": "w4a4"
+      },
+      "require": [
+        ["observed.graph.eligible", "exercise", 1],
+        ["observed.graph.unreplayed", "eq", 0],
+        ["observed.graph.recapture", "eq", 0]
+      ]
+    },
+    {
+      "id": "gdn.nvfp4-w4a4.120",
+      "title": "nvfp4-w4a4 · 128 行 GDN 融合",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 120,
+        "level": "paths",
+        "speculative": "mtp",
+        "case_id": "qwen4-35b.nvfp4-w4a4.mtp.dynamic",
+        "request_precision": "w4a4"
+      },
+      "require": [
+        ["observed.gdn.eligible", "exercise", 1],
+        ["observed.gdn.fused", "eq", 30],
+        ["observed.gdn.partial", "eq", 0],
+        ["observed.gdn.split", "eq", 0],
+        ["observed.gdn.verify_fused", "exercise", 1],
+        ["observed.gdn.verify_split", "eq", 0]
+      ]
+    },
+    {
+      "id": "iq3.75",
+      "title": "IQ3_XXS · 多行专家分派",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 75,
+        "level": "paths",
+        "case_id": "qwen4-35b.iq3_xxs.mtp.dynamic"
+      },
+      "require": [
+        ["observed.iq3.eligible", "exercise", 1],
+        ["observed.iq3.per_expert", "eq", 0],
+        ["observed.iq3.ungrouped", "eq", 0]
+      ]
+    },
+    {
+      "id": "iq3.86",
+      "title": "IQ3_XXS · 多行专家分派",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 86,
+        "level": "paths",
+        "case_id": "qwen4-35b.iq3_xxs.mtp.dynamic"
+      },
+      "require": [
+        ["observed.iq3.eligible", "exercise", 1],
+        ["observed.iq3.per_expert", "eq", 0],
+        ["observed.iq3.ungrouped", "eq", 0]
+      ]
+    },
+    {
+      "id": "iq3.120",
+      "title": "IQ3_XXS · 多行专家分派",
+      "match": {
+        "engine": "fastq4",
+        "platform": "Linux",
+        "sm": 120,
+        "level": "paths",
+        "case_id": "qwen4-35b.iq3_xxs.mtp.dynamic"
+      },
+      "require": [
+        ["observed.iq3.eligible", "exercise", 1],
+        ["observed.iq3.per_expert", "eq", 0],
+        ["observed.iq3.ungrouped", "eq", 0]
+      ]
+    },
+    {
+      "id": "graph.fastnano.120",
+      "title": "fastnano · 推测验证图",
+      "match": {
+        "engine": "fastnano",
+        "platform": "Linux",
+        "level": "paths",
+        "sm": 120
+      },
+      "require": [
+        ["observed.graph.eligible", "exercise", 1],
+        ["observed.graph.unreplayed", "eq", 0],
+        ["observed.graph.recapture", "eq", 0]
+      ]
+    },
+    {
+      "id": "graph.fastdsv41.120",
+      "title": "fastdsv41 · 推测验证图",
+      "match": {
+        "engine": "fastdsv41",
+        "platform": "Linux",
+        "level": "paths",
+        "sm": 120
+      },
+      "require": [
+        ["observed.graph.eligible", "exercise", 1],
+        ["observed.graph.unreplayed", "eq", 0],
+        ["observed.graph.recapture", "eq", 0]
+      ]
+    },
+    {
+      "id": "graph.fastmuse.120",
+      "title": "fastmuse · 推测验证图",
+      "match": {
+        "engine": "fastmuse",
+        "platform": "Linux",
+        "level": "paths",
+        "sm": 120
+      },
+      "require": [
+        ["observed.graph.eligible", "exercise", 1],
+        ["observed.graph.unreplayed", "eq", 0],
+        ["observed.graph.recapture", "eq", 0]
+      ]
+    }
+  ]
+}

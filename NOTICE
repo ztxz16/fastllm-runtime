@@ -1,0 +1,19 @@
+FastLLM Runtime
+Adapted from FastLLM, FastDSV41 (host placement), FastQ4 (worker placement)
+and FastNano (Windows mapped memory), Apache License 2.0.
+Modified to share topology discovery, host memory policies and CPU affinity.
+The portable CUDA router is derived from the matching FastQ4 and FastDSV41
+linear FP16 kernels, refactored to take caller-owned storage and stream.
+Draft statistics are derived from FastNano, FastQ4 and FastDSV41.
+Positioned reads and read-only maps use FastQ4 platform file primitives.
+Reader scheduling and CUDA staging are adapted from FastQ4, FastNano and
+FastMuse. Cold range reads are adapted from FastDSV41.
+KV storage, expert exchange, NVFP4 projections and Top-K kernels are
+adapted from FastQ4 and FastDSV41. The shared implementation updates
+transaction rollback, scratch ownership and CUDA architecture checks.
+Host and pinned arenas, CUDA workspace and expert cache management
+are adapted from FastQ4 and FastDSV41. The allocation guards and device
+memory budgets include code from FastNano and FastMuse.
+Expert frequency scheduling, transfer ordering and KV lending are adapted
+from FastQ4 and FastDSV41. GPU refill, partitioning, mapped swaps and
+linear KV lending also include code from FastNano.
