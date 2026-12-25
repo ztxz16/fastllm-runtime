@@ -1,6 +1,6 @@
-# FastLLM Runtime 0.1.0
+# FastLLM Runtime
 
-四个推理引擎共用的 C++17 / CUDA 组件。引擎保持独立源码、二进制和版本。公共主机代码编成静态库，CUDA 模板由使用它的引擎编译。Runtime 可独立离线构建，无需常驻进程或 Python。
+当前版本见 [VERSION](VERSION)，维护范围和升级原则见[跨引擎复用方案](SHARING.md)。四个推理引擎共用 C++17 / CUDA 组件。引擎保持独立源码、二进制和版本。公共主机代码编成静态库，CUDA 模板由使用它的引擎编译。Runtime 可独立离线构建，无需常驻进程或 Python。
 
 | 共用组件 | 当前边界 |
 |---|---|
@@ -12,7 +12,8 @@
 | `moe/` | 专家槽位映射、GPU LRU 淘汰、缓存更新、NVFP4 分配和交换、FP4 解包、Block16 投影及量化。模型选择支持的形状和计算路径。 |
 | `sampling/` | Top‑K 候选选择和归并。并发调用各自持有工作区，融合路径复用归并空间作行计数器。 |
 | `router.cuh` | 256 专家 Top 8 小批路由的通用 CUDA 实现。通过形状检查才可进入。模型特有形状与专用内核仍留在引擎。 |
-| `draft_stats.h` | 推测窗口的统计，策略和状态回滚由各引擎定义。 |
+| `draft_stats.h`、`adaptive_draft.h` | 接受率校准、成本拟合、块式和逐步决策。引擎传入冷启动策略及容量，持有状态并负责回滚。 |
+| `hub/` | Engine API、Metrics、Launch 和 CLI v1 的公共头文件。引擎保留权重检查、设备限制、预算和参数映射。 |
 
 ## 独立构建
 
@@ -26,6 +27,19 @@ cmake --install out/runtime --prefix "$PWD/out/sdk"
 ```
 
 引擎构建时可显式指定 `-DFASTLLM_RUNTIME_DIR=/path/to/fastllm-runtime`。未指定时依次查找引擎内的 `third_party/fastllm-runtime`、相邻源码目录、已安装的同版本 CMake 包（可设 `CMAKE_PREFIX_PATH`）。若这些位置均不可用，引擎可以通过 Git 获取其 CMake 脚本中锁定的 Runtime 提交。首次获取需要仓库读取权限。传入 `-DFASTLLM_RUNTIME_FETCH=OFF` 可禁止回退到联网获取。引擎的其他开发依赖见各自 README。
+
+### 独立升级
+
+版本号由 `VERSION` 提供。改动公开接口时更新版本，在 Runtime 提交并发布后，从该提交的干净检出运行以下命令。每个引擎可以选择不同的提交。第一条命令仅更新指定仓库的 `cmake/Runtime.cmake`，第二条只校验。正式离线打包会执行相同的校验。
+
+```sh
+cmake -DENGINE=../fastq4 -P cmake/Pin.cmake
+cmake -DENGINE=../fastq4 -DCHECK=ON -P cmake/Pin.cmake
+```
+
+相邻源码仅在版本匹配时自动采用。显式源码、包内源码、已安装 SDK 及父工程提供的目标均须匹配引擎要求。锁定提交用于 Git 获取，本地联调允许相同版本的源码修改。发布时使用干净隔离目录或通过校验的离线包。纯头文件使用者链接 `fastllm::headers`，主机库使用者链接 `fastllm::host` 即可继承头文件。
+
+### 多架构构建
 
 日常只编当前引擎和当前 SM。为多个 SM 生成镜像时，可用下面的批处理。目标从各引擎的 acceptance.json 校验。DSV41 会在主架构之外合并生成多个附加镜像。其他引擎按 SM 复用各自构建目录。可通过 `-DINIT=依赖路径.cmake` 传入 CMake 初始缓存。
 
@@ -126,7 +140,7 @@ ONLY 对检查项编号做正则筛选，不启动推理。默认只展示，ENF
 cmake -DENGINE=../fastq4 -DOUTPUT=out/package-q -P cmake/Bundle.cmake
 ```
 
-输出目录必须是新路径。正式包要求双方 Git 工作区干净，生成源码、版本、运行时校验清单和压缩包摘要。工作区预览可加 `-DWORKTREE=ON`，会包含未被忽略的新文件，仅供本地检查。包内已固定运行时源码，仍须安装引擎各自的工具链及外部依赖。
+输出目录必须是新路径。正式包要求双方 Git 工作区干净且引擎锁定的提交与 Runtime HEAD 一致，生成源码、版本、运行时校验清单和压缩包摘要。工作区预览可加 `-DWORKTREE=ON`，会包含未被忽略的新文件，仅供本地检查。包内已固定运行时源码，仍须安装引擎各自的工具链及外部依赖。
 
 ## 无分析器的执行路径验收
 

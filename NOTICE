@@ -4,7 +4,9 @@ and FastNano (Windows mapped memory), Apache License 2.0.
 Modified to share topology discovery, host memory policies and CPU affinity.
 The portable CUDA router is derived from the matching FastQ4 and FastDSV41
 linear FP16 kernels, refactored to take caller-owned storage and stream.
-Draft statistics are derived from FastNano, FastQ4 and FastDSV41.
+Adaptive draft statistics and decisions are derived from FastNano, FastQ4
+and FastDSV41. Engine API, Metrics and Launch v1 headers are adapted from
+the FastLLM Hub integrations in FastQ4, FastNano, FastDSV41 and FastMuse.
 Positioned reads and read-only maps use FastQ4 platform file primitives.
 Reader scheduling and CUDA staging are adapted from FastQ4, FastNano and
 FastMuse. Cold range reads are adapted from FastDSV41.

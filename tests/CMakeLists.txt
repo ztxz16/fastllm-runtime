@@ -25,8 +25,12 @@ add_executable(test_positioned_io file.cpp)
 target_link_libraries(test_positioned_io PRIVATE fastllm::host Threads::Threads)
 add_test(NAME io.concurrent COMMAND test_positioned_io weights.test.bin)
 add_executable(test_statistics draft.cpp)
-target_link_libraries(test_statistics PRIVATE fastllm::host)
+target_link_libraries(test_statistics PRIVATE fastllm::headers)
 add_test(NAME draft.statistics COMMAND test_statistics)
+
+add_executable(test_hub hub.cpp)
+target_link_libraries(test_hub PRIVATE fastllm::headers Threads::Threads)
+add_test(NAME hub.metrics COMMAND test_hub)
 
 add_executable(test_pages pages.cpp)
 target_link_libraries(test_pages PRIVATE fastllm::host)

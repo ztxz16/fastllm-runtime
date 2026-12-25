@@ -15,6 +15,10 @@ string(JSON name GET "${spec}" engine)
 if(NOT name MATCHES "^fast[a-z0-9]+$")
     message(FATAL_ERROR "Invalid engine name")
 endif()
+if(NOT WORKTREE)
+    execute_process(COMMAND "${CMAKE_COMMAND}" "-DENGINE=${ENGINE}" -DCHECK=ON
+        -P "${CMAKE_CURRENT_LIST_DIR}/Pin.cmake" COMMAND_ERROR_IS_FATAL ANY)
+endif()
 function(snapshot source dest)
     execute_process(COMMAND "${GIT}" -C "${source}" rev-parse HEAD
         RESULT_VARIABLE rc OUTPUT_VARIABLE revision OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)

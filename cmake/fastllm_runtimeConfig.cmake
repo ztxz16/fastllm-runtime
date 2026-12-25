@@ -1,4 +1,8 @@
 include(CMakeFindDependencyMacro)
 find_dependency(Threads)
 include("${CMAKE_CURRENT_LIST_DIR}/flrtTargets.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/cmake/CheckApi.cmake")
+get_target_property(_flrt_include fastllm::headers INTERFACE_INCLUDE_DIRECTORIES)
+fastllm_runtime_check_api("${_flrt_include}")
+unset(_flrt_include)
 include("${CMAKE_CURRENT_LIST_DIR}/cmake/Kernels.cmake")
