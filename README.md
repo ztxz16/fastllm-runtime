@@ -41,14 +41,16 @@ cmake -DENGINE=../fastq4 -DCHECK=ON -P cmake/Pin.cmake
 
 ### 多架构构建
 
-日常只编当前引擎和当前 SM。为多个 SM 生成镜像时，可用下面的批处理。目标从各引擎的 acceptance.json 校验。DSV41 会在主架构之外合并生成多个附加镜像。其他引擎按 SM 复用各自构建目录。可通过 `-DINIT=依赖路径.cmake` 传入 CMake 初始缓存。
+日常只编当前引擎和当前 SM。批量构建默认使用 [SM75、80、86、89 和 120](acceptance/default-sms.json)。仅声明单个主架构的引擎默认只构建该架构。可用 `-DSMS='75;89'` 显式指定目标，列表须符合引擎的 `acceptance.json`。DSV41 将附加架构合入主架构的同一个库。其他引擎按 SM 复用各自构建目录。可通过 `-DINIT=依赖路径.cmake` 传入 CMake 初始缓存。
 
 ```sh
-cmake -DROOT=out/images '-DSMS=75;80;86;89;120' -P acceptance/Build.cmake
-cmake -DROOT=out/images '-DSMS=75;80;86;89;120' -DENGINE=../fastq4 -DJOBS=12 -P acceptance/Build.cmake
+cmake -DROOT=out/images -P acceptance/Build.cmake
+cmake -DROOT=out/images -DENGINE=../fastq4 -DJOBS=12 -DRELEASE_IMAGES=ON -P acceptance/Build.cmake
 ```
 
 第一条检查公共路由、Top‑K、专家缓存 LRU 和稀疏 KV 的实际镜像，同时编译 Block16。第二条构建引擎可执行文件并验收其声明的关键镜像。新架构需先保证工具链支持，再在引擎的目标表中声明。SM90、100 目前只要求普通编译，公共算子可编不代表整个引擎可用。
+
+`RELEASE_IMAGES=ON` 对引擎启用可移植 CPU 编译、导出编译命令，并在 Linux 上使用相对库搜索路径。用 CUDA 12.9 单独指定 `-DSMS=70` 可为已声明 Volta 的引擎补充镜像。不同工具链使用独立的 SM 构建目录。每个目标的验收报告位于 `out/images/reports/<引擎>/sm<编号>/report.json`。验收时 `specialized.<配置名>` 中的同名算子替代 `kernels` 中的默认实现，其余算子继续检查。
 
 ## 按需接入 CUDA 算子
 
