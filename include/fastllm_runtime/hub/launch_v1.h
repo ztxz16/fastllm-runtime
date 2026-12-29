@@ -119,6 +119,8 @@ struct Weights {
     Size fixed = 0, experts = 0, table = 0, vision = 0, draft = 0;
     int maxContext = 0, draftLimit = 0;
     string quantMethod, draftDir;
+    // Engine recommendation after inspecting the actual checkpoint layout.
+    string preferredPrecision;
     // Dense models may supply a stricter tensor validator than the default
     // offsets check. JSON parsing also applies to the index and shard headers.
     using TensorSize = Size (*)(const Json &, Size);
@@ -191,7 +193,7 @@ struct Request {
         spec=choice(j,"speculative",{"auto","off","mtp","dspark","dflash2"});
         memory=choice(j,"memory",{"auto","strict","pooled"});
         kv=choice(j,"kv",{"auto","fp16","fp8","bf16","fp4"});
-        precision=choice(j,"precision",{"auto","w4a4","w4a8","fp8"});
+        precision=choice(j,"precision",{"auto","w4a4","w4a8","fp8","bf16","a8"});
         engram=choice(j,"engram",{"auto","mmap","cpu"});
         parallel=choice(j,"parallel",{"auto","tp","pp"});
         threshold=choice(j,"threshold",{"auto","0","0.1","0.2","0.3","0.5"});
@@ -247,6 +249,7 @@ inline int autoContext(const string &profile) {
 // Inherit the default CLI help and use the checkpoint's draft limit unless
 // the engine validates an external drafter or exposes a narrower CLI.
 struct LaunchDefaults {
+    static constexpr bool ggufActivations=false;
     static int draftLimit(const Request &, const Weights &w) { return w.draftLimit; }
     static constexpr const char *help =
         " MODEL --hub [--dry-run] [--port 8000] [--candidate 0|1|2]\n"
@@ -259,6 +262,8 @@ struct LaunchDefaults {
 
 template<class Engine>
 inline vector<Plan> search(const Request &r,const Weights &w,Size &gpuShort, Size &hostShort) {
+    if(r.precision=="a8" || r.precision=="bf16")
+        require(Engine::ggufActivations && w.quantMethod=="gguf","unsupported GGUF activation precision");
     Engine::check(r,w);
     const bool api=r.profile=="api";
     require(r.context<=w.maxContext,"context exceeds model limit");
